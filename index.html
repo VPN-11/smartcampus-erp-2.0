@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCampus ERP 2.0</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f6f7fb; color: #333; }
+        
+        .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+        .sidebar { background: #0f172a; color: #e5e7eb; padding: 20px; }
+        .logo { font-size: 24px; margin-bottom: 20px; }
+        .nav-link { display: block; color: #cbd5e1; text-decoration: none; padding: 12px; border-radius: 8px; margin-bottom: 8px; }
+        .nav-link:hover { background: #1e293b; color: #fff; }
+        .nav-link.active { background: #334155; color: #fff; }
+        
+        .main { display: flex; flex-direction: column; }
+        .topbar { background: white; padding: 15px 20px; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; }
+        .brand { font-weight: bold; font-size: 18px; }
+        .user-info { display: flex; gap: 10px; align-items: center; }
+        button { background: #4f46e5; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
+        button:hover { background: #4338ca; }
+        
+        .page { padding: 20px; }
+        .hero { background: linear-gradient(135deg, #4f46e5, #7e22ce); color: white; padding: 30px; border-radius: 12px; margin-bottom: 20px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 15px; }
+        .stat-icon { width: 50px; height: 50px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .attendance-icon { background: #e0f2fe; color: #0369a1; }
+        .marks-icon { background: #f0f9ff; color: #0c4a6e; }
+        .average-icon { background: #f3e8ff; color: #7c3aed; }
+        .stat-value { font-size: 24px; font-weight: bold; }
+        .stat-label { color: #666; font-size: 14px; }
+        
+        .charts-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        @media (min-width: 900px) { .charts-grid { grid-template-columns: 2fr 1fr; } }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .card-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; }
+        
+        .login-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #eef2ff, #faf5ff); }
+        .login-card { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 400px; max-width: 90vw; }
+        .login-title { font-size: 24px; font-weight: bold; text-align: center; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 500; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 16px; }
+        .form-group input:focus { outline: none; border-color: #4f46e5; }
+        
+        .hidden { display: none; }
+        .loading { text-align: center; padding: 40px; color: #4f46e5; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="loading">Loading SmartCampus ERP 2.0...</div>
+    </div>
+
+    <script src="https://www.gstatic.com/charts/loader.js"></script>
+    <script>
+        // Simple state management
+        let currentUser = null;
+        let currentPage = 'dashboard';
+        
+        // Mock data
+        const studentData = {
+            id: 'STU001',
+            name: 'Rahul Sharma',
+            semester: '5th',
+            subjects: [
+                { subject: 'Math', attendance: 92, marks: 85 },
+                { subject: 'Physics', attendance: 75, marks: 70 },
+                { subject: 'Chemistry', attendance: 88, marks: 80 },
+                { subject: 'CS', attendance: 60, marks: 55 },
+                { subject: 'English', attendance: 95, marks: 90 }
+            ]
+        };
+
+        // Initialize Google Charts
+        google.charts.load('current', {'packages':['corechart', 'bar']});
+
+        // Check if user is logged in
+        function checkAuth() {
+            const user = localStorage.getItem('sc_user');
+            if (user) {
+                currentUser = JSON.parse(user);
+                showApp();
+            } else {
+                showLogin();
+            }
+        }
+
+        // Show login page
+        function showLogin() {
+            document.getElementById('app').innerHTML = `
+                <div class="login-wrap">
+                    <div class="login-card">
+                        <div class="login-title">Login to SmartCampus</div>
+                        <form onsubmit="handleLogin(event)">
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" id="email" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Password</label>
+                                <input type="password" id="password" required>
+                            </div>
+                            <button type="submit" style="width: 100%; padding: 12px;">Login</button>
+                        </form>
+                        <p style="text-align: center; margin-top: 20px; color: #666; font-size: 14px;">
+                            Use any email/password (demo mode)
+                        </p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Handle login
+        function handleLogin(event) {
+            event.preventDefault();
+            const email = document.getElementById('email').value;
+            const user = { name: email.split('@')[0] || 'Student', email: email };
+            localStorage.setItem('sc_user', JSON.stringify(user));
+            currentUser = user;
+            showApp();
+        }
+
+        // Logout
+        function logout() {
+            localStorage.removeItem('sc_user');
+            currentUser = null;
+            showLogin();
+        }
+
+        // Navigate to page
+        function navigate(page) {
+            currentPage = page;
+            showApp();
+        }
+
+        // Show main app
+        function showApp() {
+            document.getElementById('app').innerHTML = `
+                <div class="layout">
+                    <div class="sidebar">
+                        <div class="logo">🎓 SmartCampus</div>
+                        <a href="#" class="nav-link ${currentPage === 'dashboard' ? 'active' : ''}" onclick="navigate('dashboard')">
+                            📊 Dashboard
+                        </a>
+                        <a href="#" class="nav-link ${currentPage === 'attendance' ? 'active' : ''}" onclick="navigate('attendance')">
+                            🗓️ Attendance
+                        </a>
+                        <a href="#" class="nav-link ${currentPage === 'timetable' ? 'active' : ''}" onclick="navigate('timetable')">
+                            📅 Timetable
+                        </a>
+                        <a href="#" class="nav-link ${currentPage === 'notes' ? 'active' : ''}" onclick="navigate('notes')">
+                            📝 Notes
+                        </a>
+                        <a href="#" class="nav-link ${currentPage === 'assignments' ? 'active' : ''}" onclick="navigate('assignments')">
+                            📚 Assignments
+                        </a>
+                        <a href="#" class="nav-link ${currentPage === 'announcements' ? 'active' : ''}" onclick="navigate('announcements')">
+                            📢 Announcements
+                        </a>
+                    </div>
+                    <div class="main">
+                        <div class="topbar">
+                            <div class="brand">SmartCampus ERP 2.0</div>
+                            <div class="user-info">
+                                <span>Welcome, ${currentUser.name}</span>
+                                <button onclick="logout()">Logout</button>
+                            </div>
+                        </div>
+                        <div class="page">
+                            ${getPageContent()}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Load charts after DOM is ready
+            setTimeout(() => {
+                if (currentPage === 'dashboard') {
+                    loadCharts();
+                }
+            }, 100);
+        }
+
+        // Get page content
+        function getPageContent() {
+            switch (currentPage) {
+                case 'dashboard':
+                    return getDashboardContent();
+                case 'attendance':
+                    return getAttendanceContent();
+                case 'timetable':
+                    return getTimetableContent();
+                case 'notes':
+                    return getNotesContent();
+                case 'assignments':
+                    return getAssignmentsContent();
+                case 'announcements':
+                    return getAnnouncementsContent();
+                default:
+                    return getDashboardContent();
+            }
+        }
+
+        // Dashboard content
+        function getDashboardContent() {
+            const avgAttendance = (studentData.subjects.reduce((sum, s) => sum + s.attendance, 0) / studentData.subjects.length).toFixed(1);
+            const avgMarks = (studentData.subjects.reduce((sum, s) => sum + s.marks, 0) / studentData.subjects.length).toFixed(1);
+            
+            return `
+                <div class="hero">
+                    <h1>Welcome, ${studentData.name}</h1>
+                    <p>Semester ${studentData.semester} • ID ${studentData.id}</p>
+                </div>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon attendance-icon">📊</div>
+                        <div>
+                            <div class="stat-value">${avgAttendance}%</div>
+                            <div class="stat-label">Average Attendance</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon marks-icon">🎯</div>
+                        <div>
+                            <div class="stat-value">${avgMarks}%</div>
+                            <div class="stat-label">Average Marks</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon average-icon">⭐</div>
+                        <div>
+                            <div class="stat-value">B+</div>
+                            <div class="stat-label">Overall Grade</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="charts-grid">
+                    <div class="card">
+                        <div class="card-title">Performance Overview</div>
+                        <div id="performance-chart" style="width: 100%; height: 400px;"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Subject Comparison</div>
+                        <div id="comparison-chart" style="width: 100%; height: 400px;"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Load charts
+        function loadCharts() {
+            google.charts.setOnLoadCallback(() => {
+                // Performance Chart
+                const perfData = google.visualization.arrayToDataTable([
+                    ['Subject', 'Marks', 'Attendance'],
+                    ...studentData.subjects.map(s => [s.subject, s.marks, s.attendance])
+                ]);
+                
+                const perfOptions = {
+                    title: 'Performance Overview',
+                    hAxis: { title: 'Subject' },
+                    vAxis: { title: 'Percentage' },
+                    seriesType: 'bars',
+                    series: { 1: { type: 'line' } },
+                    colors: ['#4F46E5', '#10B981'],
+                    height: 350
+                };
+                
+                const perfChart = new google.visualization.ComboChart(document.getElementById('performance-chart'));
+                perfChart.draw(perfData, perfOptions);
+                
+                // Comparison Chart
+                const compData = google.visualization.arrayToDataTable([
+                    ['Subject', 'Attendance', 'Marks'],
+                    ...studentData.subjects.map(s => [s.subject, s.attendance, s.marks])
+                ]);
+                
+                const compOptions = {
+                    title: 'Subject Comparison',
+                    hAxis: { title: 'Subject' },
+                    vAxis: { title: 'Percentage' },
+                    colors: ['#10B981', '#4F46E5'],
+                    height: 350
+                };
+                
+                const compChart = new google.charts.Bar(document.getElementById('comparison-chart'));
+                compChart.draw(compData, compOptions);
+            });
+        }
+
+        // Other page contents
+        function getAttendanceContent() {
+            return `
+                <h1>Attendance Management</h1>
+                <div class="card">
+                    <h3>Subject-wise Attendance</h3>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr style="background: #f5f5f5;">
+                            <th style="padding: 10px; text-align: left;">Subject</th>
+                            <th style="padding: 10px; text-align: left;">Attendance</th>
+                            <th style="padding: 10px; text-align: left;">Percentage</th>
+                        </tr>
+                        ${studentData.subjects.map(s => `
+                            <tr>
+                                <td style="padding: 10px;">${s.subject}</td>
+                                <td style="padding: 10px;">${s.attendance}%</td>
+                                <td style="padding: 10px;">
+                                    <div style="background: #e5e7eb; height: 20px; border-radius: 10px; overflow: hidden;">
+                                        <div style="background: ${s.attendance >= 75 ? '#10b981' : '#ef4444'}; width: ${s.attendance}%; height: 100%;"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </table>
+                </div>
+            `;
+        }
+
+        function getTimetableContent() {
+            return `
+                <h1>Class Timetable</h1>
+                <div class="card">
+                    <h3>Weekly Schedule</h3>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                        <tr style="background: #f5f5f5;">
+                            <th style="padding: 10px; border: 1px solid #ddd;">Time</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Mon</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Tue</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Wed</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Thu</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Fri</th>
+                        </tr>
+                        <tr>
+                            <td style="padding: 10px; border: 1px solid #ddd; background: #f9f9f9;">9:00-10:00</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">Math</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">Physics</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">CS</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">English</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">Chemistry</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 10px; border: 1px solid #ddd; background: #f9f9f9;">10:00-11:00</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">Physics</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">Math</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">Lab</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">Free</td>
+                            <td style="padding: 10px; border: 1px solid #ddd;">CS</td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+        }
+
+        function getNotesContent() {
+            return `
+                <h1>Study Notes</h1>
+                <div class="card">
+                    <h3>My Notes</h3>
+                    <div style="margin-top: 20px;">
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                            <h4>Math Unit 1 - Calculus</h4>
+                            <p style="color: #666; margin-top: 5px;">by Prof. Rao • Updated 2 days ago</p>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                            <h4>Physics Formulas</h4>
+                            <p style="color: #666; margin-top: 5px;">by Prof. Iyer • Updated 1 week ago</p>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                            <h4>CS Algorithms</h4>
+                            <p style="color: #666; margin-top: 5px;">by Prof. Kumar • Updated 3 days ago</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getAssignmentsContent() {
+            return `
+                <h1>Assignments</h1>
+                <div class="card">
+                    <h3>Pending Assignments</h3>
+                    <div style="margin-top: 20px;">
+                        <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #ffc107;">
+                            <h4>Math Homework 3</h4>
+                            <p style="color: #666; margin-top: 5px;">Due: 2025-09-30 • Status: Pending</p>
+                        </div>
+                        <div style="background: #d1ecf1; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #17a2b8;">
+                            <h4>CS Lab Report</h4>
+                            <p style="color: #666; margin-top: 5px;">Due: 2025-10-02 • Status: Submitted</p>
+                        </div>
+                        <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #ffc107;">
+                            <h4>Physics Project</h4>
+                            <p style="color: #666; margin-top: 5px;">Due: 2025-10-05 • Status: In Progress</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getAnnouncementsContent() {
+            return `
+                <h1>College Announcements</h1>
+                <div class="card">
+                    <h3>Latest Updates</h3>
+                    <div style="margin-top: 20px;">
+                        <div style="background: #e7f3ff; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #007bff;">
+                            <h4>🎯 Hackathon Briefing</h4>
+                            <p style="color: #666; margin-top: 5px;">Auditorium at 4 PM today. All participants must attend.</p>
+                            <small style="color: #999;">2 hours ago</small>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #6c757d;">
+                            <h4>📅 Mid-Semester Exams</h4>
+                            <p style="color: #666; margin-top: 5px;">Exam schedule will be released next week. Stay tuned.</p>
+                            <small style="color: #999;">1 day ago</small>
+                        </div>
+                        <div style="background: #e8f5e8; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #28a745;">
+                            <h4>🎉 Sports Week</h4>
+                            <p style="color: #666; margin-top: 5px;">Annual sports week starting Monday. Register at sports office.</p>
+                            <small style="color: #999;">3 days ago</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Initialize app
+        window.addEventListener('load', () => {
+            setTimeout(checkAuth, 500);
+        });
+    </script>
+</body>
+</html>
